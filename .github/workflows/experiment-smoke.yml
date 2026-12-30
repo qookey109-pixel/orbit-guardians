@@ -1,4 +1,4 @@
-name: ORBIT LAB V1.23 Flight Paint Performance QA
+name: ORBIT LAB V1.24 Art Studio and Performance QA
 on:
   pull_request:
     paths:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   experiment:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout repository
@@ -39,7 +39,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-lab-v123-flight-paint-chromium-webkit
+          name: orbit-lab-v124-studio-chromium-webkit
           path: |
             experiment-chromium-mobile.png
             experiment-chromium-desktop.png

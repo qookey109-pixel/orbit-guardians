@@ -21,15 +21,15 @@ function textIfChanged(id,value){
 }
 function syncTelemetry(){
  const fitted=model.source==='fitted',drawing=model.mode==='draw';
- const label=drawing?(model.drawing?'ACQUIRING':'INPUT READY'):
-   fitted?'RECONSTRUCTED':'MODEL READY';
+ const label=drawing?(model.drawing?'採集中':'等待手繪'):
+   fitted?'已重建':'模型就緒';
  const error=fitted&&!drawing&&Number.isFinite(model.errorPixels)?model.errorPixels:null;
  textIfChanged('labState',label);
  textIfChanged('labHarmonics',model.wheels.length.toLocaleString('en-US',{minimumIntegerDigits:3}));
  textIfChanged('labError',error===null?'—':error.toFixed(1));
- textIfChanged('labPath',drawing?'INPUT':fitted?(model.closedPath?'LOOP':'RETURN'):'MODEL');
- textIfChanged('labSampleCount','INPUT / '+(model.reference.length||model.stroke.length));
- textIfChanged('labPlayback',drawing?(model.drawing?'CAPTURING':'STANDBY'):(model.playing?'RUNNING':'PAUSED'));
+ textIfChanged('labPath',drawing?'手繪':fitted?(model.closedPath?'封閉':'往返'):'建模');
+ textIfChanged('labSampleCount','取樣點 '+(model.reference.length||model.stroke.length));
+ textIfChanged('labPlayback',drawing?(model.drawing?'繪製中':'待命'):(model.playing?'播放中':'已暫停'));
  const quality=error===null?'none':error<=3?'good':error<=8?'fair':'poor';
  if($('labError').dataset.quality!==quality)$('labError').dataset.quality=quality;
 }
@@ -200,11 +200,11 @@ function pathIsClosed(points){
  for(let i=1;i<points.length;i++)length+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
  return Math.hypot(last.x-first.x,last.y-first.y)<=Math.max(10/model.scale,Math.min(30/model.scale,length*.02));
 }
-function fitPath(points,count){
+function fitPath(points,count,closed=pathIsClosed(points)){
  // Use all Fourier coefficients regardless of the initial UI circle count.
  // An open stroke is mirrored back to the start instead of joining endpoints
  // with a fake straight segment (one complete revolution = out and back).
- const size=2048,closed=pathIsClosed(points);
+ const size=2048;
  const periodic=closed?points:points.concat(points.slice(1,-1).reverse());
  const samples=resampleClosed(periodic,size);
  if(samples.length!==size)return null;
@@ -272,7 +272,7 @@ function generate(){
  model.error=fitError(model.reference);
  model.errorPixels=model.error*model.scale;
  model.trail=[wheelPosition(0)];
- $('generateBtn').textContent='重新生成圓周';
+ $('generateBtn').textContent='重建';
  syncMode();syncPlay();
  const label=model.closedPath?'循環描繪':'來回描繪';
  note('自動生成 '+model.autoCount+' 個圓 · 沿手繪線'+label+' · 查看上方即時誤差');
@@ -281,11 +281,12 @@ function generate(){
  return true;
 }
 function clearStroke(){
+ model.selected=0;circlePlan.dirty=true;model.playing=false;model.t=0;syncPlay();
  model.stroke=[];model.reference=[];model.error=null;model.errorPixels=null;model.autoCount=0;
  model.trail=[];model.showForecast=true;$('showForecast').checked=true;model.forecastDirty=true;
- $('generateBtn').disabled=true;$('generateBtn').textContent='依手繪生成圓周';
+ $('generateBtn').disabled=true;$('generateBtn').textContent='重建';
  if(model.source==='fitted'){model.source='manual';model.coeffs=[];model.wheels=defaultWheels();$('countInput').value=3;renderWheelEditor()}
- $('canvasHint').textContent='在畫布上畫一條路徑，完成後按「依手繪生成圓周」';
+ $('canvasHint').textContent='選「手繪軌跡」畫一筆，放開即自動重建';
  note('手繪路徑已清空');render();
 }
 function resetAll(){
@@ -295,7 +296,7 @@ function resetAll(){
  model.forecastDirty=true;circlePlan.dirty=true;model.drawing=false;model.drag=null;model.activePointerId=null;
  model.showGrid=true;$('showGrid').checked=true;
  $('countInput').value=3;$('speedSlider').value=100;$('speedOut').textContent='1.0×';
- $('generateBtn').disabled=true;$('generateBtn').textContent='依手繪生成圓周';
+ $('generateBtn').disabled=true;$('generateBtn').textContent='重建';
  $('canvasHint').textContent='切換到「手繪軌跡」，在畫布上用手指或滑鼠畫線';
  syncMode();syncPlay();renderWheelEditor();note('調整圓周，觀察路徑');render();
 }
@@ -448,16 +449,16 @@ function render(){
  ctx.beginPath();ctx.moveTo(center.x-13,center.y);ctx.lineTo(center.x+13,center.y);
  ctx.moveTo(center.x,center.y-13);ctx.lineTo(center.x,center.y+13);ctx.stroke();
  const raw=(model.mode==='draw'?model.stroke:model.reference.length?model.reference:model.stroke);
- if(model.showOriginal&&raw.length>1)drawSamplePath('reference',raw,'rgba(127,229,209,.63)',1.8,true);
+ if(model.showOriginal&&raw.length>1)drawSamplePath('reference',raw,'rgba(126,249,223,.85)',1.8,true);
  if(model.mode==='draw'){
   if(model.stroke.length>0){const p=pixel(model.stroke[model.stroke.length-1]);ctx.fillStyle='#b9f7ee';ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,TAU);ctx.fill()}
   model.perf.frames++;return;
  }
- if(model.showForecast){buildForecast();strokeLine(model.forecast,'rgba(246,214,159,.52)',1.35,true)}
+ if(model.showForecast){buildForecast();strokeLine(model.forecast,'rgba(255,219,151,.77)',1.8,true)}
  if(model.trail.length>1){
   // The line is generated from the actual rotating endpoint, not painted from
   // the reference stroke. Its length grows as the orbit advances.
-  drawSamplePath('trail',model.trail,'rgba(244,226,190,.96)',2.8);
+  drawSamplePath('trail',model.trail,'rgba(255,209,121,1)',3.2);
  }
  let chainEndpoint=null;
  if(model.showRings){
@@ -496,7 +497,7 @@ function advanceTrace(seconds){
  const start=model.t<before?0:before;
  const steps=Math.max(1,Math.ceil((model.t-start)/.001));
  for(let k=1;k<=steps;k++)model.trail.push(wheelPosition(start+(model.t-start)*k/steps));
- if(model.trail.length>1800)model.trail.splice(0,model.trail.length-1800);
+ if(model.trail.length>1800)model.trail=model.trail.slice(-1800);
 }
 function frameStep(now){
  if(model.playing&&model.mode!=='draw'&&!document.hidden){
@@ -526,7 +527,7 @@ canvas.addEventListener('pointerdown',event=>{
  if(event.pointerType==='mouse'&&event.button!==0)return;
  const p=pointerCoord(event);
  if(model.mode==='draw'){
-  model.activePointerId=event.pointerId;
+  remember();model.activePointerId=event.pointerId;
   model.stroke=[p];model.reference=[];model.error=null;model.errorPixels=null;model.drawing=true;
   $('generateBtn').disabled=true;note('正在採集手繪樣本…');
   canvas.setPointerCapture(event.pointerId);render();event.preventDefault();return;
@@ -538,9 +539,9 @@ canvas.addEventListener('pointerdown',event=>{
   if(distance<best&&distance<(event.pointerType==='touch'?32:23)){best=distance;selected=i}
  }
  if(selected<0)return;
- model.activePointerId=event.pointerId;model.selected=selected;
+ remember();model.activePointerId=event.pointerId;model.selected=selected;
  const h=handles[selected];model.drag={index:selected,cx:h.cx,cy:h.cy};
- model.playing=false;model.last=0;syncPlay();renderWheelEditor();
+ model.playing=false;model.last=0;syncPlay();circlePlan.dirty=true;renderWheelEditor();render();
  canvas.setPointerCapture(event.pointerId);canvas.style.cursor='grabbing';event.preventDefault();
 });
 canvas.addEventListener('pointermove',event=>{
@@ -598,7 +599,7 @@ $('countInput').addEventListener('change',e=>setCount(e.target.value));
 $('speedSlider').addEventListener('input',e=>{model.speed=Number(e.target.value)/100;$('speedOut').textContent=model.speed.toFixed(1)+'×'});
 $('settingsBtn').addEventListener('click',()=>openSettings($('advancedPanel').hidden));
 $('closeSettings').addEventListener('click',()=>openSettings(false));
-$('wheelSelect').addEventListener('change',e=>{model.selected=Number(e.target.value);renderWheelEditor()});
+$('wheelSelect').addEventListener('change',e=>{model.selected=Number(e.target.value);circlePlan.dirty=true;renderWheelEditor();render()});
 $('radius').addEventListener('input',e=>updateWheel('r',e.target.value));
 $('radiusNumber').addEventListener('change',e=>updateWheel('r',e.target.value));
 $('frequency').addEventListener('change',e=>updateWheel('f',e.target.value));
@@ -609,10 +610,108 @@ $('showOriginal').addEventListener('change',e=>{model.showOriginal=e.target.chec
 $('showForecast').addEventListener('change',e=>{model.showForecast=e.target.checked;render()});
 window.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!$('advancedPanel').hidden){openSettings(false);$('settingsBtn').focus();return}
+ if(studio.open)return;
  if(e.code==='Space'&&!['INPUT','BUTTON','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)){
   e.preventDefault();togglePlay();
  }
 });
+const studio=$('studio'),past=[],future=[],draftKey='orbit-art-v1';
+const snapshot=()=>JSON.stringify({
+ wheels:model.wheels,stroke:model.stroke,mode:model.mode,selected:model.selected,
+ speed:model.speed,fitted:model.source==='fitted'&&model.reference.length>0,
+ closed:model.closedPath,forecast:model.showForecast
+});
+function updateHistory(){
+ $('undoBtn').disabled=!past.length;$('redoBtn').disabled=!future.length;
+}
+function remember(){
+ const value=snapshot();
+ if(past.at(-1)!==value)past.push(value);
+ if(past.length>16)past.shift();
+ future.length=0;updateHistory();
+}
+function restore(value){
+ const d=JSON.parse(value);
+ const num=x=>Number.isFinite(x)&&Math.abs(x)<=1e5;
+ if(!Array.isArray(d.wheels)||!d.wheels.length||d.wheels.length>2048||
+    !d.wheels.every(w=>num(w.r)&&w.r>=0&&Number.isInteger(w.f)&&Math.abs(w.f)<=2048&&num(w.phase))||
+    !Number.isInteger(d.selected)||d.selected<0||d.selected>=d.wheels.length||
+    !Array.isArray(d.stroke)||!d.stroke.every(p=>num(p.x)&&num(p.y))||
+    !['free','draw'].includes(d.mode)||!num(d.speed)||d.speed<.1||d.speed>2.5||
+    ![d.closed,d.forecast,d.fitted].every(x=>typeof x==='boolean'))throw Error('Invalid artwork');
+ const fit=d.fitted?fitPath(d.stroke,2048,d.closed):null;
+ if(d.fitted&&!fit)throw Error('Incomplete artwork');
+ Object.assign(model,{mode:d.mode,selected:d.selected,stroke:d.stroke,speed:d.speed,
+  source:fit?'fitted':'manual',coeffs:fit?.coeffs||[],reference:fit?.samples||[],
+  closedPath:d.closed,playing:false,showForecast:d.forecast,forecastDirty:true,
+  autoCount:fit?d.wheels.length:0,t:0,trail:[],last:0,error:null,errorPixels:null,wheels:d.wheels});
+ if(fit)d.wheels.forEach((w,i)=>model.coeffs[i]={...w});
+ $('showForecast').checked=d.forecast;$('speedSlider').value=d.speed*100;
+ $('speedOut').textContent=d.speed.toFixed(1)+'×';
+ $('canvasHint').textContent=d.mode==='draw'?'畫一筆，放開即可重建':'拖曳端點調整圖形，或按開始播放';
+ setCount(d.wheels.length);syncMode();syncPlay();render();
+}
+function travel(from,to){
+ if(!from.length)return;
+ const current=snapshot();restore(from.at(-1));from.pop();to.push(current);updateHistory();
+ note(from===past?'已復原':'已重做');
+}
+$('undoBtn').onclick=()=>travel(past,future);
+$('redoBtn').onclick=()=>travel(future,past);
+for(const id of ['minusBtn','plusBtn','resetBtn','clearBtn','generateBtn']){
+ $(id).addEventListener('click',remember,true);
+}
+for(const id of ['countInput','frequency','radiusNumber'])$(id).addEventListener('change',remember,true);
+for(const id of ['phase','radius','speedSlider']){
+ $(id).addEventListener('pointerdown',remember);
+ $(id).addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')&&!e.repeat)remember()});
+}
+$('studioBtn').onclick=()=>{openSettings(false);studio.showModal();studio.scrollTop=0};
+$('saveArt').onclick=()=>{
+ try{localStorage.setItem(draftKey,snapshot());$('studioNote').textContent='已儲存本機草稿。再存一次會覆蓋此份。'}
+ catch{$('studioNote').textContent='瀏覽器無法儲存，請先匯出圖片。'}
+};
+$('loadArt').onclick=()=>{
+ try{
+  const value=localStorage.getItem(draftKey);
+  if(!value){$('studioNote').textContent='目前沒有草稿。';return}
+  const old=snapshot();restore(value);past.push(old);if(past.length>16)past.shift();
+  future.length=0;updateHistory();studio.close();note('已讀取草稿');
+ }catch{$('studioNote').textContent='草稿無法讀取，請確認瀏覽器儲存權限。'}
+};
+$('exportArt').onclick=()=>{
+ // Sample a full cycle independently of playback and canvas crop.
+ const n=Math.min(16384,Math.max(1024,...model.wheels.map(w=>Math.abs(w.f)*12)));
+ const pts=model.mode==='draw'?model.stroke:Array.from({length:n+1},(_,i)=>wheelPosition(i/n));
+ if(pts.length<2){$('studioNote').textContent='請先畫出軌跡。';return}
+ const out=document.createElement('canvas');out.width=out.height=1600;
+ const g=out.getContext('2d');g.fillStyle='#081b29';g.fillRect(0,0,1600,1600);
+ let l=Infinity,r=-Infinity,u=Infinity,b=-Infinity;
+ for(const {x,y} of pts){l=Math.min(l,x);r=Math.max(r,x);u=Math.min(u,y);b=Math.max(b,y)}
+ const scale=1380/Math.max(1,r-l,b-u);
+ g.beginPath();for(const {x,y} of pts)g.lineTo(800+(x-(l+r)/2)*scale,800+(y-(u+b)/2)*scale);
+ g.lineJoin=g.lineCap='round';g.lineWidth=6;
+ const ink=g.createLinearGradient(200,200,1400,1400);ink.addColorStop(0,'#85ffda');ink.addColorStop(1,'#ffd68d');
+ g.strokeStyle=ink;g.stroke();
+ const a=document.createElement('a');a.download='orbit-art.png';a.href=out.toDataURL();a.click();
+};
+window.orbitArt.forEach(({name,d,points,color},i)=>{
+ if(i%6===0){
+  const h=document.createElement('h3');h.textContent=window.ORBIT_LEVEL_DATA.planets[i/6].name;h.style.color=color;
+  const row=document.createElement('div');row.className='art-row';$('gallery').append(h,row);
+ }
+ const btn=document.createElement('button');btn.className='motif';
+ btn.innerHTML='<svg aria-hidden="true" viewBox="-110 -110 220 220"><path d="'+d+'" stroke="'+color+'" stroke-width="5" fill="none" stroke-linejoin="round"/></svg>'+name;
+ btn.onclick=()=>{
+  remember();studio.close();
+  const scale=Math.min(2.05,model.height*.215/(100*model.scale));
+  model.stroke=points.map(([x,y])=>({x:x*scale,y:y*scale}));
+  model.showOriginal=true;$('showOriginal').checked=true;
+  generate();note(name+' · 拖曳端點或調整圓周數');
+ };
+ $('gallery').lastElementChild.append(btn);
+});
+
 const observer=new ResizeObserver(resize);observer.observe(stage);
 window.addEventListener('pageshow',e=>{if(e.persisted)resize();model.last=0});
 document.addEventListener('visibilitychange',()=>{model.last=0});
