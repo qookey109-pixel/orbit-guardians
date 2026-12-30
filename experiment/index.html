@@ -12,8 +12,8 @@
  <header class="topbar">
   <a class="brand" href="../" aria-label="返回 ORBIT CODE 正式遊戲"><span class="mark">◎</span><span><strong>ORBIT <em>LAB</em></strong><small>TRAJECTORY RESEARCH STATION</small></span></a>
   <div class="modes" role="group" aria-label="操作模式">
-   <button id="freeMode" class="mode current" type="button" aria-pressed="true"><span class="mode-code" aria-hidden="true">01</span> 參數建模</button>
-   <button id="drawMode" class="mode" type="button" aria-pressed="false"><span class="mode-code" aria-hidden="true">02</span> 樣本描繪</button>
+   <button id="freeMode" class="mode current" type="button" aria-pressed="true"><span class="mode-code" aria-hidden="true">01</span> 自由調整</button>
+   <button id="drawMode" class="mode" type="button" aria-pressed="false"><span class="mode-code" aria-hidden="true">02</span> 手繪軌跡</button>
   </div>
   <div class="topactions">
    <button id="settingsBtn" class="iconbtn" type="button" aria-expanded="false" aria-controls="advancedPanel" aria-label="開啟細節設定" title="細節設定">
@@ -26,25 +26,25 @@
   <canvas id="plot" aria-label="自由模式顯示多個圓周運動，手繪模式可以直接在畫布上描繪軌跡。"></canvas>
   <div class="canvas-top">
    <div class="telemetry-panel" aria-label="軌跡實驗即時數據">
-    <div class="telemetry-header"><span class="status-light" aria-hidden="true"></span><strong id="labState">MODEL READY</strong><span class="telemetry-id">OBSERVER / 01</span></div>
+    <div class="telemetry-header"><span class="status-light" aria-hidden="true"></span><strong id="labState">模型就緒</strong><span class="telemetry-id">軌跡實驗室</span></div>
     <div class="telemetry-metrics">
-     <div class="datum"><small>HARMONICS <span>圓數</span></small><strong id="labHarmonics">003</strong></div>
-     <div class="datum"><small>TRACE ERROR <span>誤差</span></small><strong id="labError">—</strong><span class="unit">px</span></div>
-     <div class="datum"><small>PATH TYPE <span>路徑</span></small><strong id="labPath">MODEL</strong></div>
+     <div class="datum"><small>圓周數</small><strong id="labHarmonics">003</strong></div>
+     <div class="datum"><small>軌跡誤差</small><strong id="labError">—</strong><span class="unit">px</span></div>
+     <div class="datum"><small>路徑類型</small><strong id="labPath">建模</strong></div>
     </div>
-    <div class="telemetry-bottom"><span id="labSampleCount">INPUT / 0</span><span id="labPlayback">IDLE</span></div>
-    <div id="status" class="status" role="status" aria-live="polite">選擇樣本描繪，在畫布上畫出路徑</div>
+    <div class="telemetry-bottom"><span id="labSampleCount">取樣點 0</span><span id="labPlayback">已暫停</span></div>
+    <div id="status" class="status" role="status" aria-live="polite">拖曳圓周端點，或選圖庫開始創作</div>
    </div>
    <div class="legend" aria-hidden="true">
-    <span class="legend-title">SIGNAL CHANNELS</span>
-    <span class="legend-row"><span class="swatch original"></span>INPUT TRACE <small>手繪樣本</small></span>
-    <span class="legend-row"><span class="swatch track"></span>RECONSTRUCTED <small>重建線</small></span>
-    <span class="legend-row"><span class="swatch orbit"></span>ORBIT CHAIN <small>圓周鏈</small></span>
+    <span class="legend-title">線條圖例</span>
+    <span class="legend-row"><span class="swatch original"></span>原始軌跡</span>
+    <span class="legend-row"><span class="swatch track"></span>重建軌跡</span>
+    <span class="legend-row"><span class="swatch orbit"></span>旋轉圓周</span>
    </div>
   </div>
   <div class="instrument-corner instrument-corner-bl" aria-hidden="true">X / Y · ORIGIN 0,0</div>
   <div class="instrument-corner instrument-corner-br" aria-hidden="true">FOURIER ANALYSIS · LOCAL ENGINE</div>
-  <p id="canvasHint" class="hint">選擇「手繪軌跡」畫一條線，放開手指就會自動生成旋轉圓與動態描線</p>
+  <p id="canvasHint" class="hint">點「手繪軌跡」畫一筆，放開就能看見動畫</p>
   <aside id="advancedPanel" class="advanced" aria-label="進階圓周設定" hidden>
    <div class="panel-title"><h2><small>CALIBRATION / 02</small>圓周參數校正</h2><button id="closeSettings" type="button" class="close" aria-label="收起設定">×</button></div>
    <label class="rowlabel" for="wheelSelect">HARMONIC / 選擇圓周</label>
@@ -78,12 +78,22 @@
    <label class="speed" for="speedSlider">速度 <input id="speedSlider" type="range" min="10" max="250" value="100" step="10"><output id="speedOut">1.0×</output></label>
   </div>
   <div class="secondarycontrols">
-   <span class="console-secondary-label" aria-hidden="true">SAMPLE /</span>
-   <button id="generateBtn" class="generate" type="button" disabled>重新生成圓周</button>
-   <button id="clearBtn" class="quiet" type="button">清除樣本</button>
-   <button id="resetBtn" class="quiet" type="button">重置實驗</button>
+   <button id="studioBtn" type="button" aria-haspopup="dialog">圖庫</button>
+   <button id="undoBtn" type="button" disabled>復原</button>
+   <button id="redoBtn" type="button" disabled>重做</button>
+   <button id="generateBtn" class="generate" type="button" disabled>重建</button>
+   <button id="clearBtn" class="quiet" type="button">清除</button>
+   <button id="resetBtn" class="quiet" type="button">重置</button>
   </div>
  </div>
 </main>
+<dialog id="studio" aria-labelledby="studioTitle">
+ <header><h2 id="studioTitle">自由創作</h2><form method="dialog"><button aria-label="關閉圖庫">關閉</button></form></header>
+ <p>選一幅關卡圖形，調整圓周或拖曳端點，做出自己的版本。</p>
+ <div class="studio-actions"><button id="saveArt">存草稿</button><button id="loadArt">讀草稿</button><button id="exportArt">匯出 PNG</button></div>
+ <p id="studioNote" role="status">草稿只保存在此瀏覽器。匯出包含完整軌跡。</p>
+ <div id="gallery"></div>
+</dialog>
+<script src="../src/levels.js"></script>
 <script src="./app.js"></script>
 </body></html>

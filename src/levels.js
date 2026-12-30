@@ -35,3 +35,40 @@ function trajectoryAt(t,wheels){let x=0,y=0;wheels.forEach((w,i)=>{const a=t*BAS
 for(const [i,l] of levels.entries()){l.goals=l.times.map(t=>trajectoryAt(t,l.refs));l.captureRadius=l.captureRadius??[10,9,9,8,8,8][i];}
 root.ORBIT_LEVEL_DATA={levels,planets,PLANET_SIZE};
 })(window);
+
+// Independent of mission solutions. Use the same normalized path for badges,
+// the collection reveal and the editable Fourier input.
+(()=>{
+ const {sin:s,cos:c,PI}=Math;
+ const polar=(a,r)=>[r*c(a),r*s(a)];
+ const bloom=(n,depth,twist=0)=>t=>polar(t-PI/2+twist*s(n*t),1+depth*c(n*t));
+ const ice=(n,d)=>t=>polar(t-PI/2,.55+d*(1-Math.abs(s(n*t/2)))**2);
+ const designs=[
+  ['星心',t=>[16*s(t)**3,-13*c(t)+5*c(2*t)+2*c(3*t)+c(4*t)]],
+  ['雙星結',t=>[s(t),.65*s(2*t)]],
+  ['指南星',bloom(4,.52,.17)],
+  ['三葉結',t=>[s(t)+2*s(2*t),c(t)-2*c(2*t)]],
+  ['月蝕',t=>[c(t)+.52*c(2*t),s(t)]],
+  ['星蝶',t=>polar(t,(1-.55*c(4*t))*(1-.25*s(t)))],
+  ['六角雪晶',ice(6,1)],
+  ['雙晶',t=>[s(2*t),.9*c(t)**3]],
+  ['潮汐',t=>[s(3*t+.7),c(2*t)]],
+  ['冰稜',t=>[c(t)**3,s(t)**3]],
+  ['極光織帶',t=>[s(2*t),.78*s(5*t+.35)]],
+  ['霜冠',ice(9,.65)],
+  ['火種',t=>[s(t)*(1-.68*c(t))+.36*c(2*t),-1.5*c(t)]],
+  ['赤蓮',t=>polar(t,c(5*t))],
+  ['逆焰',bloom(3,.56,-.47)],
+  ['日冕',bloom(12,.26,.06)],
+  ['熔星',t=>[c(2*t)+.52*c(7*t),s(2*t)+.52*s(7*t)]],
+  ['星河曼陀羅',t=>polar(t,c(4*t))]
+ ];
+ window.orbitArt=designs.map(([name,fn],id)=>{
+  const raw=Array.from({length:481},(_,i)=>fn(i*2*PI/480));
+  const bounds=[0,1].map(k=>{const v=raw.map(p=>p[k]);return [Math.min(...v),Math.max(...v)]});
+  const scale=200/Math.max(...bounds.map(([a,b])=>b-a));
+  const points=raw.map(p=>p.map((x,k)=>Math.round((x-(bounds[k][0]+bounds[k][1])/2)*scale*100)/100));
+  const d='M'+points.filter((_,i)=>i%3===0).join('L')+'Z';
+  return {name,points,d,color:['#89f0cd','#a6d6ff','#ffc07e'][Math.floor(id/6)]};
+ });
+})();

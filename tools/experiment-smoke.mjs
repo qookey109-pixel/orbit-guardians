@@ -12,11 +12,11 @@ for(const [name,engine] of engines){
  assert.equal(await page.locator('#freeMode').getAttribute('aria-pressed'),'true');
  assert.ok(await page.evaluate(()=>window.__ORBIT_EXPERIMENT_DEBUG__?.model?.width>0));
  // Instrument readouts are driven by the same simulation state as the orbit.
- assert.equal(await page.locator('#labState').textContent(),'MODEL READY');
+ assert.equal(await page.locator('#labState').textContent(),'模型就緒');
  assert.equal(await page.locator('#labHarmonics').textContent(),'003');
  assert.equal(await page.locator('#labError').textContent(),'—');
- assert.equal(await page.locator('#labPath').textContent(),'MODEL');
- assert.equal(await page.locator('#labPlayback').textContent(),'PAUSED');
+ assert.equal(await page.locator('#labPath').textContent(),'建模');
+ assert.equal(await page.locator('#labPlayback').textContent(),'已暫停');
  assert.equal(await page.locator('.telemetry-metrics .datum').count(),3);
  assert.equal(await page.locator('.legend-row').count(),3);
  const gridAudit=await page.evaluate(()=>{
@@ -136,14 +136,14 @@ for(const [name,engine] of engines){
    trail:m.trail.length,forecast:m.showForecast,coefficients:m.coeffs.length};
  });
  assert.equal(fitted.source,'fitted','Stroke release must generate immediately');
- assert.equal(await page.locator('#labState').textContent(),'RECONSTRUCTED');
- assert.equal(await page.locator('#labPath').textContent(),'LOOP');
+ assert.equal(await page.locator('#labState').textContent(),'已重建');
+ assert.equal(await page.locator('#labPath').textContent(),'封閉');
  assert.equal(await page.locator('#labHarmonics').textContent(),
   String(fitted.ringCount).padStart(3,'0'));
  assert.equal(await page.locator('#labError').textContent(),fitted.errorPixels.toFixed(1));
- assert.equal(await page.locator('#labSampleCount').textContent(),'INPUT / 2048');
+ assert.equal(await page.locator('#labSampleCount').textContent(),'取樣點 2048');
  assert.equal(await page.locator('#labPlayback').textContent(),
-  fitted.playing?'RUNNING':'PAUSED');
+  fitted.playing?'播放中':'已暫停');
  assert.equal(fitted.mode,'free','Auto-generated stroke should switch to animation');
  assert.ok(fitted.ringCount>=12&&fitted.ringCount<=512,'Circle count must be adaptive: '+JSON.stringify(fitted));
  assert.equal(fitted.ringCount,fitted.autoCount,'Auto count does not match output');
@@ -288,7 +288,7 @@ for(const [name,engine] of engines){
     autoCount:m.autoCount,trail:m.trail.length};
  });
  assert.equal(open.closed,false,'Open stroke must not be forced into a closed shape');
- assert.equal(await page.locator('#labPath').textContent(),'RETURN');
+ assert.equal(await page.locator('#labPath').textContent(),'往返');
  assert.equal(open.source,'fitted');assert.equal(open.mode,'free');
  assert.ok(open.n>=12&&open.n<=512&&open.n===open.autoCount);
  assert.ok(open.strokeEndDist>110&&open.refEndDist<8,'Open stroke needs an out-and-back period: '+JSON.stringify(open));
@@ -316,6 +316,31 @@ for(const [name,engine] of engines){
  await page.locator('#resetBtn').click();
  assert.equal(await page.evaluate(()=>localStorage.getItem('orbit-code-progress')),null,
   'Independent experiment must never write game progress');
+ await page.setViewportSize({width:320,height:568});
+ await page.click('#studioBtn');
+ assert.equal(await page.locator('.motif').count(),18);
+ assert.equal(await page.evaluate(()=>new Set(window.orbitArt.map(a=>a.d)).size),18);
+ assert.ok(await page.evaluate(()=>document.querySelector('#studio').scrollWidth<=document.querySelector('#studio').clientWidth+1));
+ await page.locator('.motif').last().click();
+ const currentArt=()=>page.evaluate(()=>window.__ORBIT_EXPERIMENT_DEBUG__.model.wheels);
+ const mandala=await currentArt();
+ assert.ok(mandala.length>=12);
+ await page.click('#minusBtn');
+ await page.click('#undoBtn');
+ assert.deepEqual(await currentArt(),mandala);
+ await page.click('#redoBtn');
+ assert.equal((await currentArt()).length,mandala.length-1);
+ await page.click('#studioBtn');
+ await page.click('#saveArt');
+ await page.reload({waitUntil:'networkidle'});
+ await page.click('#studioBtn');
+ await page.click('#loadArt');
+ assert.deepEqual(await currentArt(),mandala.slice(0,-1));
+ await page.click('#studioBtn');
+ const [file]=await Promise.all([page.waitForEvent('download'),page.click('#exportArt')]);
+ assert.equal(file.suggestedFilename(),'orbit-art.png');
+ assert.equal(await file.failure(),null);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('orbit-code-progress')),null);
  const reduced=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  reduced.on('pageerror',e=>errors.push(String(e)));
  await reduced.goto(origin+'experiment/',{waitUntil:'networkidle'});
@@ -331,6 +356,7 @@ for(const [name,engine] of engines){
  await root.goto(origin,{waitUntil:'networkidle'});
  assert.equal(await root.locator('.experiment-entry').getAttribute('href'),'./experiment/');
  assert.equal(await root.locator('#levelList .level-btn').count(),6);
+ assert.equal(await root.locator('#levelList .level-btn svg').count(),6);
  const labResponse=await root.goto(origin+'lab/',{waitUntil:'networkidle'});
  assert.equal(labResponse.status(),200,'Existing review lab must stay accessible');
  await root.close();
