@@ -1,4 +1,4 @@
-name: Orbit V1.18 UI focus and cross-browser QA
+name: Orbit V1.24 mission art and cross-browser QA
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   browser-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
