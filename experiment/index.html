@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#07151d">
 <meta name="description" content="ORBIT LAB：畫一條線，系統自動生成旋轉圓，沿著手繪軌跡運動並逐步描出實線。">
 <title>ORBIT LAB｜軌跡實驗室</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=1241">
 </head>
 <body>
 <main class="workspace">
@@ -79,8 +79,8 @@
   </div>
   <div class="secondarycontrols">
    <button id="studioBtn" type="button" aria-haspopup="dialog">圖庫</button>
-   <button id="undoBtn" type="button" disabled>復原</button>
-   <button id="redoBtn" type="button" disabled>重做</button>
+   <button class="quiet" id="undoBtn" type="button" disabled>復原</button>
+   <button class="quiet" id="redoBtn" type="button" disabled>重做</button>
    <button id="generateBtn" class="generate" type="button" disabled>重建</button>
    <button id="clearBtn" class="quiet" type="button">清除</button>
    <button id="resetBtn" class="quiet" type="button">重置</button>
@@ -94,6 +94,6 @@
  <p id="studioNote" role="status">草稿只保存在此瀏覽器。匯出包含完整軌跡。</p>
  <div id="gallery"></div>
 </dialog>
-<script src="../src/levels.js"></script>
-<script src="./app.js"></script>
+<script src="../src/levels.js?v=1241"></script>
+<script src="./app.js?v=1241"></script>
 </body></html>
